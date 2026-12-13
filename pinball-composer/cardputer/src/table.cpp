@@ -15,6 +15,7 @@ Star stars[4];
 Lane lanes[3];
 Ramp ramps[2];
 State st;
+const float SKILL_ZONE_LO[3] = {0.30f, 0.52f, 0.74f};
 const float SAUCER_X = 113, SAUCER_Y = 228, SAUCER_R = 7;
 const float SPINNER_X1 = 8, SPINNER_X2 = 30, SPINNER_Y = 150, KICK_Y = 300;
 
@@ -22,7 +23,8 @@ static const float BUMPER_KICK = 170, SLING_KICK = 180, FLIP_UP = 19, FLIP_DOWN 
 static const float BALL_SAVE_S = 10, RAMP_S = 1.3f, RAMP_MIN_VY = -170, SAUCER_HOLD_S = 1.2f;
 static const float OUTLANE_X = 19, KICK_VY = -560, STAR_MIN_SPEED = 220, LOOP_WINDOW = 1.4f;
 static const float MOVER_Y = 76, MOVER_CX = 113, MOVER_AMP = 42, MOVER_HALF = 6, MOVER_SPEED = 0.9f;
-static const float STILL_S = 1.0f;
+static const float STILL_S = 1.0f, CHARGE_S = 1.6f, SKILL_WINDOW_S = 3, SKILL_BLINK_S = 0.45f, SKILL_TOP_Y = 70;
+static const uint32_t SKILL_POINTS = 2000;
 static const float DANGER_Y = 215, DANGER_SPAN = 95, RELIEF_FROM = 0.7f, RELIEF_SPEED = 200;
 static const int LOCKS_FOR_MB = 2, MAX_MULT = 5;
 struct Mission { uint8_t kind; int n; };
@@ -342,16 +344,21 @@ void newGame() {
   for (int i = 0; i < segCount; i++) { segs[i].down = false; segs[i].lit = false; }
   spawnPlunger();
 }
+
+
 void testDropBall(float x, float y) {
   for (auto &b : balls) if (b.live) { b.x = x; b.y = y; b.vx = 0; b.vy = 0; b.rampI = -1; b.held = 0; return; }
 }
+bool skillArmed() { return st.started && !st.over && !st.multiball && st.skillPending == 0 && st.skillT == 0 && plungerBall() != nullptr; }
 void launch() {
+  bool armed = skillArmed();
   Ball *b = plungerBall();
   float c = st.charge;
   st.charge = 0;
   if (!b) return;
   b->vy = -(380 + 380 * c); b->y -= 2;
   if (!st.multiball) st.saveT = BALL_SAVE_S;
+  if (armed && c >= SKILL_ZONE_LO[st.skillLane] && c <= SKILL_ZONE_LO[st.skillLane] + SKILL_ZONE_W) { st.skillPending = st.skillLane + 1; st.skillT = SKILL_WINDOW_S; }
   emit(EV_LAUNCH, 225, 290);
 }
 static void autoLaunchBall() {
@@ -393,6 +400,9 @@ static void updateTension(float dt) {
 static void timers(float dt) {
   updateTension(dt);
   st.saveT = fmaxf(0, st.saveT - dt);
+  st.skillT = fmaxf(0, st.skillT - dt);
+  if (st.skillT == 0) st.skillPending = 0;
+  if (skillArmed()) { st.skillBlinkT += dt; if (st.skillBlinkT > SKILL_BLINK_S && !st.charging) { st.skillBlinkT = 0; st.skillLane = (st.skillLane + 1) % 3; } }
   if (st.missionWait > 0) { st.missionWait -= dt; if (st.missionWait <= 0) { st.missionIdx = (st.missionIdx + 1 + random(MISSION_COUNT - 1)) % MISSION_COUNT; st.missionProg = 0; } }
   for (auto &l : lanes) l.cd -= dt;
   for (auto &s : stars) s.cd -= dt;
@@ -419,7 +429,7 @@ static void timers(float dt) {
 void update(float dt) {
   clock_ += dt;
   if (!st.started || st.over || st.paused) return;
-  if (st.charging) st.charge = fminf(1, st.charge + dt / 1.1f);
+  if (st.charging) st.charge = fminf(1, st.charge + dt / CHARGE_S);
   float prevY[MAX_BALLS];
   for (int i = 0; i < MAX_BALLS; i++) prevY[i] = balls[i].y;
   float h = dt / SUB;
@@ -437,6 +447,7 @@ void update(float dt) {
       float py = PLUNGER_Y + (onPlunger(b) ? st.charge * 8 : 0);
       if (b.x > LANE_X && b.y > py - R) { b.y = py - R; if (b.vy > 0) b.vy = 0; b.vx = 0; }
       checkSaucer(b);
+      checkLanes(b);
     }
     hitBalls();
   }
@@ -450,7 +461,13 @@ void update(float dt) {
     }
     if (b.rampI >= 0) { rideRamp(b, dt); continue; }
     b.cd = fmaxf(0, b.cd - dt);
-    checkLanes(b); checkSpinner(b, prevY[i]); checkRamp(b, prevY[i]); checkLoop(b, dt); checkStars(b); checkKickback(b);
+    if (st.skillPending && b.y < SKILL_TOP_Y) {
+      int lane = st.skillPending - 1;
+      st.skillPending = 0; st.skillT = 0; lanes[lane].lit = true;
+      addScore(SKILL_POINTS * st.section);
+      emit(EV_SKILL, lanes[lane].x, 40, (int8_t)lane);
+    }
+    checkSpinner(b, prevY[i]); checkRamp(b, prevY[i]); checkLoop(b, dt); checkStars(b); checkKickback(b);
     float sp = hypotf(b.vx, b.vy);
     b.still = (sp < 8 && !onPlunger(b)) ? b.still + dt : 0;
     if (b.still > STILL_S) { b.vy = -200; b.vx = (random(2) ? 1 : -1) * (80 + random(60)); b.still = 0; }

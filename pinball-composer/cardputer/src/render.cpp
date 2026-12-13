@@ -98,7 +98,13 @@ static void drawParts() {
       cv->fillRect(X(s.x1), Y(s.y1) - 1, (s.x2 - s.x1) * S, 3, s.cd > 0 ? rgb(90, 75, 30) : C_GOLD);
     }
   }
-  for (auto &l : lanes) cv->fillCircle(X(l.x), Y(40), 1, l.lit ? C_GOLD : rgb(70, 60, 36));
+  bool armed = skillArmed(), blinkOn = (millis() / 150) % 2;
+  for (int i = 0; i < 3; i++) {
+    const Lane &l = lanes[i];
+    bool skill = (armed || st.skillT > 0) && i == st.skillLane;
+    uint16_t c = skill ? (blinkOn || st.charging ? rgb(120, 255, 150) : rgb(30, 90, 40)) : l.lit ? C_GOLD : rgb(70, 60, 36);
+    cv->fillCircle(X(l.x), Y(40), skill ? 2 : 1, c);
+  }
   for (auto &s : stars) cv->fillCircle(X(s.x), Y(s.y), 2, s.lit ? rgb(255, 224, 138) : rgb(70, 64, 40));
   float k = fabsf(cosf(st.spinAng));
   cv->fillRect(X(SPINNER_X1 + 1), Y(SPINNER_Y) - (int)k, (SPINNER_X2 - SPINNER_X1 - 2) * S, 1 + (int)(2 * k), C_RAIL);
@@ -133,6 +139,20 @@ static void drawLabels(float dt) {
     l.t -= dt;
     cv->drawString(l.txt, X(l.x), Y(l.y) - (0.9f - l.t) * 12);
   }
+}
+// power meter: appears while a ball waits on the plunger. Three zones from left to right stand
+// for the left, middle and right lane; the lit lane's zone is bright green; the needle is the charge.
+static void drawPowerMeter() {
+  if (!skillArmed() && !(st.charging && st.started && !st.over)) return;
+  const int x0 = 4, w = SW - 8, y = LOOP_Y - 12, h = 8;
+  cv->fillRect(x0 - 2, y - 2, w + 4, h + 4, C_BLACK);
+  cv->fillRect(x0, y, w, h, rgb(24, 26, 40));
+  for (int i = 0; i < 3; i++) {
+    int xa = x0 + (int)(SKILL_ZONE_LO[i] * w), xw = (int)(SKILL_ZONE_W * w);
+    cv->fillRect(xa, y, xw, h, i == st.skillLane ? rgb(60, 220, 100) : rgb(66, 70, 92));
+  }
+  int nx = x0 + (int)(st.charge * (w - 1));
+  cv->fillRect(nx - 1, y - 2, 3, h + 4, C_WHITE);
 }
 static void drawHud() {
   cv->fillRect(0, 0, SW, HUD_H, C_BLACK);
@@ -207,7 +227,7 @@ void frame(float dt, int screen) {
   ox = shake; oy = HUD_H + shake;
   drawPlayfield(); drawRamps(); drawRails(); drawParts(); drawBalls(); drawLabels(dt);
   ox = 0; oy = HUD_H;
-  drawHud(); drawLoop(); drawMessage();
+  drawPowerMeter(); drawHud(); drawLoop(); drawMessage();
   char line2[32];
   if (screen == 1) overlay("PINBALL", "Press [ to start", true);
   else if (screen == 2) overlay("PAUSED", synth::songPlaying() ? "Playing your song" : "", true);

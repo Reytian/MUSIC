@@ -25,6 +25,7 @@ int currentStep();
 const Cell (*liveLoop())[STEPS];
 int bpm();
 int midiOf(int8_t si);
+void chargeTick(int k);  // plunger ratchet click, k = charge step
 // recording tap for the SD recorder
 void recSet(bool on);
 int recPull(int16_t *dst);  // copies one block if ready, returns samples copied

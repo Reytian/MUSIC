@@ -16,6 +16,8 @@ static uint32_t lastUs = 0, statT = 0, frames = 0;
 static float worstMs = 0;
 static bool prevPlunge = false, prevP = false, prevM = false, prevEnter = false, prevR = false, prevRec = false;
 static Preferences ui;
+static const int CHARGE_TICKS = 12;
+static int lastTick = -1;
 // the Cardputer panel is landscape-native (rotation 0); held with Q at the top it is rotation 3
 static uint8_t rotation = 3;
 
@@ -31,6 +33,7 @@ static void forwardEvents() {
     int midi = synth::handle(e);
     render::addLabel(e.x, e.y, midi);
     if (e.type == pb::EV_GAMEOVER) synth::playSong();
+    if (e.type == pb::EV_SKILL) Serial.printf("skill shot lane %d\n", e.i);
   }
 }
 static void autoPlay() {
@@ -41,7 +44,9 @@ static void autoPlay() {
     for (auto &b : balls) if (b.live && b.rampI < 0 && b.held <= 0 && (i ? b.x >= 113 : b.x < 113) && b.x < LANE_X && b.y > 258 && b.y < 296 && b.vy > -50) near = true;
     setFlip(i, near);
   }
-  for (auto &b : balls) if (b.live && b.x > LANE_X && b.y > PLUNGER_Y - 16 && fabsf(b.vy) < 5 && !st.autoLaunch) { st.charge = 0.6f + random(40) / 100.0f; launch(); }
+  // aim for the middle of the lit lane's zone, so the skill shot can be checked on the device
+  if (skillArmed()) { st.charge = SKILL_ZONE_LO[st.skillLane] + SKILL_ZONE_W / 2; launch(); }
+  else for (auto &b : balls) if (b.live && b.x > LANE_X && b.y > PLUNGER_Y - 16 && fabsf(b.vy) < 5 && !st.autoLaunch) { st.charge = 0.6f + random(40) / 100.0f; launch(); }
 }
 static void readKeys() {
   auto &kb = M5Cardputer.Keyboard;
@@ -117,6 +122,10 @@ void loop() {
   serialCommands();
   if (autopilot) autoPlay(); else readKeys();
   pb::update(dt);
+  if (pb::st.charging) {
+    int k = (int)(pb::st.charge * CHARGE_TICKS);
+    if (k != lastTick) { synth::chargeTick(k); lastTick = k; }
+  } else lastTick = -1;
   synth::setTension(pb::st.tension);
   synth::setInPlay(pb::st.started && !pb::st.over && !pb::st.paused);
   forwardEvents();

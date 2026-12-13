@@ -238,6 +238,7 @@ int handle(const pb::Event &e) {
     case pb::EV_MULTIBALL: case pb::EV_KICKBACK: arp(6); push(V_SUB, mtof(tone(deg, 36)), 0.3f, 1, 0, 1.2f); return -1;
     case pb::EV_FLIP: push(V_CLICK, 240, 0.1f + 0.08f * v, 1, 0, 0.06f); return -1;
     case pb::EV_GAMEOVER: saveSection(); return -1;
+    case pb::EV_SKILL: arp(9); push(V_SUB, mtof(tone(deg, 36)), 0.3f, 1, 0, 1.0f); return -1;
     default: return -1;
   }
 }
@@ -350,5 +351,7 @@ int blockSize() { return BLOCK; }
 int currentStep() { return nearestStep(); }
 const Cell (*liveLoop())[STEPS] { return song.on ? sections[song.i].loop : loopCells; }
 int bpm() { return (int)curBpm; }
+// ratchet click while charging the plunger: each step one scale degree higher
+void chargeTick(int k) { push(V_FM, mtof(tone(k, 67)), 0.14f, 2, 1.2f, 0.12f); }
 
 }  // namespace synth

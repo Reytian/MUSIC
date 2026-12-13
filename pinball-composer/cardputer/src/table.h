@@ -22,15 +22,15 @@ struct Ramp { float mx1, mx2, my; int n; float px[RAMP_PTS], py[RAMP_PTS], len[R
 enum EvType : uint8_t {
   EV_BUMPER, EV_SLING, EV_DROP, EV_STAR, EV_LANE, EV_STAND, EV_MOVER, EV_FLIPPRESS, EV_FLIP,
   EV_SPINNER, EV_RAMP, EV_LOOP, EV_SAUCER, EV_DRAIN, EV_LAUNCH, EV_MISSION, EV_RELIEF, EV_KICKBACK,
-  EV_MULTIBALL, EV_GAMEOVER
+  EV_MULTIBALL, EV_GAMEOVER, EV_SKILL
 };
 struct Event { EvType type; int8_t i; float sp, x, y; bool last; };
 
 struct State {
   bool started, over, paused, charging, kickback, multiball, danger;
-  int ballsLeft, locks, mult, section, missionIdx, missionProg, autoLaunch;
+  int ballsLeft, locks, mult, section, missionIdx, missionProg, autoLaunch, skillLane, skillPending;
   uint32_t score, hi;
-  float charge, saveT, tension, autoLaunchT, missionWait, spinAng, spinV, slingFlash[2], shake;
+  float charge, saveT, tension, autoLaunchT, missionWait, spinAng, spinV, slingFlash[2], shake, skillT, skillBlinkT;
 };
 
 extern Seg segs[MAX_SEGS];
@@ -42,6 +42,10 @@ extern Star stars[4];
 extern Lane lanes[3];
 extern Ramp ramps[2];
 extern State st;
+// skill shot: release the plunger with the charge inside the lit lane's zone
+constexpr float SKILL_ZONE_W = 0.14f;
+extern const float SKILL_ZONE_LO[3];  // zone start per lane (left, middle, right)
+bool skillArmed();  // a ball waits in the plunger lane and the skill shot is live
 extern const float SAUCER_X, SAUCER_Y, SAUCER_R, SPINNER_X1, SPINNER_X2, SPINNER_Y, KICK_Y;
 
 void init();
