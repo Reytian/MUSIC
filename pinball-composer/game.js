@@ -5,6 +5,7 @@ const Game = (() => {
   const LANE_X = 218, PLUNGER_Y = 308, CENTER_X = 113;
   const SAUCER = { x: 113, y: 228, r: 7 };
   const SPINNER = { x1: 8, x2: 30, y: 150 };
+  const STILL_S = 1;
   const BALLS_PER_GAME = 3, BALL_SAVE_S = 10, MB_SAVE_S = 8, SUPER_S = 15;
   const TILT_WARN = 2, TILT_LIMIT = 3, TILT_DECAY_S = 4;
   const STAND_HITS = 2, SAUCER_HOLD_S = 1.2, LOCKS_FOR_MB = 2, MAX_MULT = 5, COMBO_WINDOW_S = 1.5;
@@ -59,7 +60,6 @@ const Game = (() => {
   }
   seg(8, 62, 8, 330); seg(232, 62, 232, 318); seg(LANE_X, 318, LANE_X, 96);
   seg(8, 212, 15, 223); seg(OUTLANE_X, 234, OUTLANE_X, 250); seg(OUTLANE_X, 250, 65, 284); seg(LANE_X, 236, 161, 284);
-  seg(CENTER_X, 310, CENTER_X, 312, 'post');
   seg(30, 200, 50, 252, 'sling', { side: 0 }); seg(30, 200, 30, 244); seg(30, 244, 50, 252);
   seg(196, 200, 176, 252, 'sling', { side: 1 }); seg(196, 200, 196, 244); seg(196, 244, 176, 252);
   [80, 102, 124, 146].forEach(x => seg(x, 28, x, 50));
@@ -74,8 +74,8 @@ const Game = (() => {
   const lanes = [91, 113, 135].map(x => ({ x, lit: false, cd: 0 }));
   const stars = [[66, 165], [160, 165], [90, 214], [136, 214]].map(([x, y]) => ({ x, y, lit: false, cd: 0 }));
   const flips = [
-    { px: 65, py: 284, len: 42, rest: 0.5, up: -0.42, d: 1, ang: 0.5, av: 0, on: false },
-    { px: 161, py: 284, len: 42, rest: 0.5, up: -0.42, d: -1, ang: 0.5, av: 0, on: false }
+    { px: 65, py: 284, len: 44, rest: 0.5, up: -0.42, d: 1, ang: 0.5, av: 0, on: false },
+    { px: 161, py: 284, len: 44, rest: 0.5, up: -0.42, d: -1, ang: 0.5, av: 0, on: false }
   ];
 
   // ---------- state ----------
@@ -141,6 +141,8 @@ const Game = (() => {
   }
   function hitSeg(b, sg) {
     if (sg.kind === 'drop' && sg.down) return;
+    // flat targets only block balls coming from below, so nothing can come to rest on top of them
+    if ((sg.kind === 'drop' || sg.kind === 'mover') && b.y < sg.y1) return;
     const thick = sg.kind === 'drop' || sg.kind === 'mover' || sg.kind === 'post' ? 2 : sg.kind === 'stand' ? 1.5 : 0;
     const [cx, cy] = closest(b.x, b.y, sg.x1, sg.y1, sg.x2, sg.y2);
     const dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy);
@@ -511,7 +513,7 @@ const Game = (() => {
       checkKickback(b);
       const sp = Math.hypot(b.vx, b.vy);
       b.still = sp < 8 && !onPlunger(b) ? b.still + dt : 0;
-      if (b.still > 2) { b.vy = -250; b.vx = (Math.random() - 0.5) * 200; b.still = 0; }
+      if (b.still > STILL_S) { b.vy = -200; b.vx = (Math.random() < 0.5 ? -1 : 1) * (80 + Math.random() * 60); b.still = 0; }
       b.trail.push({ x: b.x, y: b.y });
       if (b.trail.length > 7 || sp < 250) b.trail.shift();
       if (sp < 250 && b.trail.length) b.trail.shift();

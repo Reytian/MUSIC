@@ -22,6 +22,7 @@ static const float BUMPER_KICK = 170, SLING_KICK = 180, FLIP_UP = 19, FLIP_DOWN 
 static const float BALL_SAVE_S = 10, RAMP_S = 1.3f, RAMP_MIN_VY = -170, SAUCER_HOLD_S = 1.2f;
 static const float OUTLANE_X = 19, KICK_VY = -560, STAR_MIN_SPEED = 220, LOOP_WINDOW = 1.4f;
 static const float MOVER_Y = 76, MOVER_CX = 113, MOVER_AMP = 42, MOVER_HALF = 6, MOVER_SPEED = 0.9f;
+static const float STILL_S = 1.0f;
 static const float DANGER_Y = 215, DANGER_SPAN = 95, RELIEF_FROM = 0.7f, RELIEF_SPEED = 200;
 static const int LOCKS_FOR_MB = 2, MAX_MULT = 5;
 struct Mission { uint8_t kind; int n; };
@@ -84,7 +85,6 @@ void init() {
   }
   seg(8, 62, 8, 330); seg(232, 62, 232, 318); seg(LANE_X, 318, LANE_X, 96);
   seg(8, 212, 15, 223); seg(OUTLANE_X, 234, OUTLANE_X, 250); seg(OUTLANE_X, 250, 65, 284); seg(LANE_X, 236, 161, 284);
-  seg(CENTER_X, 310, CENTER_X, 312, POST);
   seg(30, 200, 50, 252, SLING, 0); seg(30, 200, 30, 244); seg(30, 244, 50, 252);
   seg(196, 200, 176, 252, SLING, 1); seg(196, 200, 196, 244); seg(196, 244, 176, 252);
   const float sep[4] = {80, 102, 124, 146};
@@ -100,8 +100,8 @@ void init() {
   for (int i = 0; i < 3; i++) lanes[i] = {lx[i], false, 0};
   const float sp[4][2] = {{66, 165}, {160, 165}, {90, 214}, {136, 214}};
   for (int i = 0; i < 4; i++) stars[i] = {sp[i][0], sp[i][1], false, 0};
-  flips[0] = {65, 284, 42, 0.5f, -0.42f, 1, 0.5f, 0, false};
-  flips[1] = {161, 284, 42, 0.5f, -0.42f, -1, 0.5f, 0, false};
+  flips[0] = {65, 284, 44, 0.5f, -0.42f, 1, 0.5f, 0, false};
+  flips[1] = {161, 284, 44, 0.5f, -0.42f, -1, 0.5f, 0, false};
 
   static const float LEFT[8][2] = {{47, 174}, {46, 128}, {52, 90}, {46, 70}, {32, 68}, {21, 92}, {18, 150}, {25, 230}};
   float right[8][2];
@@ -153,6 +153,8 @@ static void closest(float x, float y, const Seg &s, float &cx, float &cy, float 
 }
 static void hitSeg(Ball &b, Seg &s) {
   if (s.kind == DROP && s.down) return;
+  // flat targets only block balls coming from below, so nothing can come to rest on top of them
+  if ((s.kind == DROP || s.kind == MOVER) && b.y < s.y1) return;
   float thick = (s.kind == DROP || s.kind == MOVER || s.kind == POST) ? 2 : s.kind == STAND ? 1.5f : 0;
   float cx, cy, u;
   closest(b.x, b.y, s, cx, cy, u);
@@ -340,6 +342,9 @@ void newGame() {
   for (int i = 0; i < segCount; i++) { segs[i].down = false; segs[i].lit = false; }
   spawnPlunger();
 }
+void testDropBall(float x, float y) {
+  for (auto &b : balls) if (b.live) { b.x = x; b.y = y; b.vx = 0; b.vy = 0; b.rampI = -1; b.held = 0; return; }
+}
 void launch() {
   Ball *b = plungerBall();
   float c = st.charge;
@@ -448,7 +453,7 @@ void update(float dt) {
     checkLanes(b); checkSpinner(b, prevY[i]); checkRamp(b, prevY[i]); checkLoop(b, dt); checkStars(b); checkKickback(b);
     float sp = hypotf(b.vx, b.vy);
     b.still = (sp < 8 && !onPlunger(b)) ? b.still + dt : 0;
-    if (b.still > 2) { b.vy = -250; b.vx = random(-100, 100); b.still = 0; }
+    if (b.still > STILL_S) { b.vy = -200; b.vx = (random(2) ? 1 : -1) * (80 + random(60)); b.still = 0; }
     if (b.y > H + 12) drainBall(b);
   }
   timers(dt);

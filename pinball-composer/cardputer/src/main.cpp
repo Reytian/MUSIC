@@ -78,15 +78,17 @@ static void serialCommands() {
     if (c == 'a') { autopilot = !autopilot; Serial.printf("autopilot %s\n", autopilot ? "on" : "off"); }
     if (c == 'm') synth::setMuted(!synth::muted());
     if (c == 'r') rec::toggle();
+    if (c == 't') { pb::testDropBall(113, 182); Serial.println("test ball on drop targets"); }
   }
 }
 static void status() {
   int notes = 0, locked = 0;
   const auto *lp = synth::liveLoop();
   for (int k = 0; k < synth::TRACKS; k++) for (int i = 0; i < synth::STEPS; i++) if (lp[k][i].on) { notes++; locked += lp[k][i].locked; }
-  Serial.printf("fps=%lu worst=%.1fms heap=%u minheap=%u score=%lu balls=%d live=%d notes=%d locked=%d bpm=%d tension=%.2f\n",
+  const pb::Ball *b = pb::leadBall();
+  Serial.printf("fps=%lu worst=%.1fms heap=%u minheap=%u score=%lu balls=%d live=%d notes=%d locked=%d bpm=%d tension=%.2f ball=%.0f,%.0f\n",
     (unsigned long)(frames / 2), worstMs, ESP.getFreeHeap(), ESP.getMinFreeHeap(), (unsigned long)pb::st.score,
-    pb::st.ballsLeft, pb::liveBalls(), notes, locked, synth::bpm(), pb::st.tension);
+    pb::st.ballsLeft, pb::liveBalls(), notes, locked, synth::bpm(), pb::st.tension, b ? b->x : -1, b ? b->y : -1);
   frames = 0; worstMs = 0;
 }
 

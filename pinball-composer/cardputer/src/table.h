@@ -49,6 +49,7 @@ void newGame();
 void update(float dt);
 void setFlip(int i, bool on);
 void launch();
+void testDropBall(float x, float y);  // serial test: put a live ball at x, y
 bool popEvent(Event &e);
 int liveBalls();
 const Ball *leadBall();
