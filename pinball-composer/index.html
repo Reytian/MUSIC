@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>弹球作曲机</title>
+<meta name="claude:search" content="A realistic old-arcade style pinball machine that composes music as you play, with an amber dot-matrix score, wood cabinet, chrome lockdown bar and red arcade buttons. Every hit writes a note into a two-bar loop drawn along the top of the table, flippers play the drums and set the tempo, and finished missions become sections of a song you can replay at the end. Only the score and the controls are shown.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#efe4cf;--dim:#b8a68a;--amber:#ff8a1e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;color:var(--ink);font:14px/1.3 system-ui,-apple-system,"PingFang SC",sans-serif;overflow:hidden;
+  background:repeating-linear-gradient(91deg,rgba(0,0,0,.18) 0 2px,rgba(255,220,170,.04) 2px 5px,rgba(0,0,0,.08) 5px 9px),linear-gradient(90deg,#140a03,#3d2311 7%,#2b170a 50%,#3d2311 93%,#140a03)}
+.top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:linear-gradient(#1b1b20,#08080a);border-bottom:3px solid;border-image:linear-gradient(90deg,#5c6070,#e9edf5,#5c6070) 1;box-shadow:0 4px 10px #000c}
+.dmd{padding:5px 10px 3px;border-radius:4px;background:#120600;background-image:radial-gradient(rgba(255,140,40,.10) 35%,transparent 40%);background-size:3px 3px;box-shadow:inset 0 0 8px #000,0 0 0 2px #2a2a30,0 0 0 3px #000}
+#hScore{font:28px/1 "DotGothic16",monospace;color:var(--amber);letter-spacing:.08em;text-shadow:0 0 6px #ff7a0099,0 0 14px #ff5a0055}
+.how{flex:1;color:var(--dim);font-size:13px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000}
+.how kbd{font:600 12px "Chakra Petch",sans-serif;color:#1a1a1a;background:linear-gradient(#f2f2f2,#a9adb8);border-radius:3px;padding:0 5px;box-shadow:0 1px 0 #000}
+.ic{min-width:40px;height:32px;padding:0 8px;border:0;border-radius:6px;background:linear-gradient(#e6e9ef,#868c9b);color:#1a1a1a;font:700 13px "Chakra Petch",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;justify-content:center;box-shadow:inset 0 1px 0 #fff,0 2px 0 #2a2c33,0 3px 6px #000a}
+.ic:active{transform:translateY(1px);box-shadow:inset 0 1px 0 #fff,0 1px 0 #2a2c33}
+.ic[hidden]{display:none}
+.rec i{width:10px;height:10px;border-radius:50%;background:#7a1010;box-shadow:inset 0 1px 2px #000}
+.rec.on i{background:#ff3030;box-shadow:0 0 8px #ff3030}
+#bTake.on{background:linear-gradient(#ffd27a,#d08a20)}
+#bM{width:40px;height:32px;border:0;border-radius:6px;background:transparent;color:var(--dim);cursor:pointer}
+#bM svg{width:20px;height:20px}#bM .x{display:none}#bM.off .x{display:inline}#bM.off .w{display:none}
+.stage{flex:1;min-height:0;display:grid;place-items:center;padding:6px 0}
+.scr{position:relative;box-shadow:0 0 0 4px #0b0b0d,0 0 0 6px #6b7080,0 10px 30px #000}
+canvas#table{display:block;width:100%;height:100%;touch-action:none}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(8,4,0,.62);cursor:pointer}
+.ov[hidden]{display:none}
+#ovT{font:34px "DotGothic16",monospace;color:var(--amber);text-shadow:0 0 10px #ff7a00aa}
+.songb{min-height:46px;padding:0 22px;border:0;border-radius:24px;background:radial-gradient(circle at 40% 30%,#ffd9a0,#ff8a1e 55%,#a84a00);color:#2a1200;font:700 15px "Chakra Petch","PingFang SC",sans-serif;cursor:pointer;box-shadow:0 4px 0 #5a2600,0 0 18px #ff8a1e88}
+.songb[hidden]{display:none}
+.ctl{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:16px 18px 14px;background:linear-gradient(#26160a,#120902)}
+.ctl::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:linear-gradient(#5c6070,#f4f7fc 40%,#9aa0ae 60%,#3a3d48);box-shadow:0 2px 4px #000}
+.ctl button{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;border:0;font-size:0;color:transparent}
+#bL,#bR{width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb0a8,#e01e1e 50%,#6a0404);box-shadow:0 6px 0 #4a0303,0 9px 14px #000c,inset 0 -5px 10px #0007,0 0 0 4px #1a1a1e,0 0 0 6px #7a7f8c}
+#bL.on,#bR.on{transform:translateY(5px);box-shadow:0 1px 0 #4a0303,0 3px 6px #000c,inset 0 -3px 8px #0007,0 0 0 4px #1a1a1e,0 0 0 6px #7a7f8c}
+#bP{justify-self:center;width:min(150px,100%);height:46px;border-radius:23px;background:radial-gradient(ellipse at 50% 25%,#ffffff,#c9ced9 35%,#5d6373 85%);box-shadow:0 5px 0 #2a2d36,0 8px 14px #000c,inset 0 -3px 6px #0006}
+#bP.on{transform:translateY(4px);box-shadow:0 1px 0 #2a2d36,0 3px 6px #000c,inset 0 -2px 4px #0006;background:radial-gradient(ellipse at 50% 25%,#fff,#ffd9a0 35%,#a86a20 85%)}
+button:focus-visible{outline:2px solid #ffc94a;outline-offset:3px}
+@media(max-width:420px){.how .long{display:none}#bL,#bR{width:54px;height:54px}}
+</style>
+</head>
+<body>
+<div class="top">
+  <span class="dmd"><span id="hScore">000000</span></span>
+  <span class="how">挡板 <kbd>Z</kbd><kbd>/</kbd> 或 <kbd>←</kbd><kbd>→</kbd><span class="long"> · 按住 <kbd>空格</kbd> 发射 · <kbd>P</kbd> 暂停 · <kbd>R</kbd> 录音</span></span>
+  <button id="bPause" class="ic" aria-label="暂停">❚❚</button>
+  <button id="bRec" class="ic rec" aria-label="录音"><i></i><span id="recT"></span></button>
+  <button id="bTake" class="ic" aria-label="播放录音" hidden>▶</button>
+  <button id="bSave" class="ic" aria-label="导出录音" hidden>⤓</button>
+  <button id="bM" aria-label="静音" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9l5 6M21 9l-5 6"/></svg></button>
+</div>
+<div class="stage" id="stage">
+  <div class="scr" id="scr">
+    <canvas id="table" aria-label="弹球台"></canvas>
+    <div class="ov" id="ov"><span id="ovT">▶</span><button id="bResume" class="songb" hidden>▶ 继续</button><button id="bSong" class="songb" hidden>♪ 播放你的曲子</button></div>
+  </div>
+</div>
+<div class="ctl">
+  <button id="bL" aria-label="左挡板">◀</button>
+  <button id="bP" aria-label="按住蓄力，松开发射">●</button>
+  <button id="bR" aria-label="右挡板">▶</button>
+</div>
+<script src="music.js"></script>
+<script src="game.js"></script>
+<script src="render.js"></script>
+<script src="view.js"></script>
+</body>
+</html>
